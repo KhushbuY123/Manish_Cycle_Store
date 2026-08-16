@@ -29,9 +29,27 @@ function useRetroMusic() {
   const start = () => {
     const audio = getAudio();
     if (!audio) return;
+    audio.muted = false; // a fresh start should always want sound
     audio.play().catch(() => {
-      // Autoplay blocked — a user gesture will start it
+      // Unmuted autoplay is blocked — start muted instead so music still plays,
+      // then the first user gesture (see useMusicController) brings the sound in.
+      audio.muted = true;
+      audio.play().catch(() => {
+        // Even muted autoplay was blocked — the first user gesture will start it
+      });
     });
+  };
+
+  /** Bring in sound if we fell back to muted autoplay. Called on the first user gesture. */
+  const unmute = () => {
+    const audio = audioRef.current;
+    if (!audio || !audio.muted) return;
+    audio.muted = false;
+    if (audio.paused) {
+      audio.play().catch(() => {
+        audio.muted = true;
+      });
+    }
   };
 
   const stop = () => {
@@ -54,7 +72,7 @@ function useRetroMusic() {
     };
   }, []);
 
-  return { getAudio, start, stop, isSuspended };
+  return { getAudio, start, stop, unmute, isSuspended };
 }
 
 /* ------------------------------------------------------------------ */
@@ -160,7 +178,9 @@ export const useMusicController = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Try to auto-start; if the browser blocks it, start on first gesture
+  // Music plays by default: attempt autoplay on load and retry a few times.
+  // Where unmuted autoplay is blocked we start muted and bring the sound in
+  // on the first real user gesture (pointer/touch/key).
   useEffect(() => {
     const kick = () => {
       if (startedRef.current || userToggledRef.current) return;
@@ -170,33 +190,43 @@ export const useMusicController = () => {
       }
     };
 
-    const timer = setTimeout(kick, 600);
+    kick(); // try right away
+    const timers = [600, 2000, 5000].map((delay) => setTimeout(kick, delay));
 
     const onGesture = () => {
       if (userToggledRef.current) return;
+      music.unmute(); // bring in sound if we're in the muted autoplay fallback
       kick();
+    };
+
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') kick();
     };
 
     window.addEventListener('pointerdown', onGesture);
     window.addEventListener('keydown', onGesture);
-    window.addEventListener('scroll', onGesture, { passive: true });
+    window.addEventListener('touchstart', onGesture);
+    document.addEventListener('visibilitychange', onVisible);
 
     return () => {
-      clearTimeout(timer);
+      timers.forEach((t) => clearTimeout(t));
       window.removeEventListener('pointerdown', onGesture);
       window.removeEventListener('keydown', onGesture);
-      window.removeEventListener('scroll', onGesture);
+      window.removeEventListener('touchstart', onGesture);
+      document.removeEventListener('visibilitychange', onVisible);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const toggle = () => {
     userToggledRef.current = true;
-    if (isPlaying) {
-      music.stop();
-    } else {
+    // Base the decision on the audio element's real state, not the React state
+    // (which can lag right after a gesture-triggered autoplay).
+    if (music.isSuspended()) {
       startedRef.current = true;
       music.start();
+    } else {
+      music.stop();
     }
   };
 

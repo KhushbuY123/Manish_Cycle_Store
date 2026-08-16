@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Navbar } from './components/Navbar';
 import { Hero } from './components/Hero';
 import { Categories } from './components/Categories';
@@ -16,16 +16,6 @@ import { useMusicController } from './components/MusicPlayer';
 function App() {
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const music = useMusicController();
-
-  // Restore music preference on mount
-  useEffect(() => {
-    const pref = sessionStorage.getItem('music-pref');
-    if (pref === 'on') {
-      // Auto-resume if user previously had it on
-      // We don't auto-start audio due to browser autoplay policies
-      // The user can click play manually
-    }
-  }, []);
 
   const handleViewProduct = (product: Product) => {
     setSelectedProduct(product);
