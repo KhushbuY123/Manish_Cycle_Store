@@ -1,0 +1,13 @@
+{
+  "name": "Manish Cycle Store",
+  "short_name": "Manish Cycles",
+  "description": "Trusted cycle shop in Tulsipur, Gonda since 1985. Hero cycles, mountain & road bikes, kids and lady cycles, plus all cycle accessories.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#f5e9c9",
+  "theme_color": "#b22222",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
